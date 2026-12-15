@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="110 70 580 780" width="580" height="780">
+  <defs>
+    <linearGradient id="pc-ribbon" gradientUnits="userSpaceOnUse" x1="225" y1="190" x2="575" y2="690">
+      <stop offset="0" stop-color="#2DD4BF"/>
+      <stop offset="0.55" stop-color="#60A5FA"/>
+      <stop offset="1" stop-color="#A78BFA"/>
+    </linearGradient>
+    <linearGradient id="pc-shield" gradientUnits="userSpaceOnUse" x1="150" y1="110" x2="650" y2="810">
+      <stop offset="0" stop-color="#2DD4BF"/>
+      <stop offset="0.55" stop-color="#60A5FA"/>
+      <stop offset="1" stop-color="#A78BFA"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M400 110 L650 195 L650 430 C650 600 530 730 400 810 C270 730 150 600 150 430 L150 195 Z"
+          stroke="url(#pc-shield)" stroke-width="22" opacity=".7"/>
+    <path d="M300 250 C385 175 535 190 555 285 C575 380 455 395 350 425 C245 455 225 535 305 575"
+          stroke="url(#pc-ribbon)" stroke-width="44"/>
+    <path d="M500 250 C415 325 265 305 245 400 C225 495 345 505 450 535 C555 565 575 645 495 690"
+          stroke="url(#pc-ribbon)" stroke-width="28" opacity=".9"/>
+  </g>
+</svg>
