@@ -111,6 +111,6 @@ class TrackerVpnService : VpnService() {
         const val ACTION_STOP = "com.imnvarya.privacycontrol.STOP"
         private const val TUN_ADDRESS = "10.111.222.1"
         private const val FAKE_DNS = "10.111.222.2"
-        private const val UPSTREAM_DNS = "9.9.9.9"   // Quad9; make configurable later
+        private const val UPSTREAM_DNS = "9.9.9.9"   // Quad9, plain DNS over UDP/53
     }
 }

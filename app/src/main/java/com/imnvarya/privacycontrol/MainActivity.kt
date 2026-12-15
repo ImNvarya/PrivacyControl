@@ -37,7 +37,7 @@ class MainActivity : Activity() {
         if (consent != null) startActivityForResult(consent, REQ_VPN) else startVpn()
     }
 
-    @Deprecated("Fine for a starter; migrate to Activity Result API later")
+    @Deprecated("startActivityForResult is deprecated; the Activity Result API would require an AndroidX dependency")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_VPN && resultCode == RESULT_OK) startVpn()

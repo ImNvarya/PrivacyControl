@@ -1,0 +1,391 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+new file mode 100644
+index 0000000..88b2371
+--- /dev/null
++++ b/app/src/main/AndroidManifest.xml
+@@ -0,0 +1,29 @@
++<?xml version="1.0" encoding="utf-8"?>
++<manifest xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <uses-permission android:name="android.permission.INTERNET" />
++
++    <application
++        android:allowBackup="false"
++        android:label="PrivacyControl">
++
++        <activity
++            android:name=".MainActivity"
++            android:exported="true">
++            <intent-filter>
++                <action android:name="android.intent.action.MAIN" />
++                <category android:name="android.intent.category.LAUNCHER" />
++            </intent-filter>
++        </activity>
++
++        <service
++            android:name=".TrackerVpnService"
++            android:exported="false"
++            android:permission="android.permission.BIND_VPN_SERVICE">
++            <intent-filter>
++                <action android:name="android.net.VpnService" />
++            </intent-filter>
++        </service>
++
++    </application>
++</manifest>
+diff --git a/app/src/main/assets/blocklist.txt b/app/src/main/assets/blocklist.txt
+new file mode 100644
+index 0000000..b1dafdc
+--- /dev/null
++++ b/app/src/main/assets/blocklist.txt
+@@ -0,0 +1,22 @@
++# One domain per line. Subdomains are blocked too.
++# Starter list only; swap in a maintained list (Hagezi, StevenBlack) later.
++doubleclick.net
++googlesyndication.com
++googleadservices.com
++google-analytics.com
++adservice.google.com
++app-measurement.com
++scorecardresearch.com
++adnxs.com
++taboola.com
++outbrain.com
++hotjar.com
++mixpanel.com
++amplitude.com
++segment.io
++flurry.com
++appsflyer.com
++applovin.com
++inmobi.com
++ads.mopub.com
++unityads.unity3d.com
+diff --git a/app/src/main/java/com/imnvarya/privacycontrol/Blocklist.kt b/app/src/main/java/com/imnvarya/privacycontrol/Blocklist.kt
+new file mode 100644
+index 0000000..82e46cb
+--- /dev/null
++++ b/app/src/main/java/com/imnvarya/privacycontrol/Blocklist.kt
+@@ -0,0 +1,29 @@
++package com.imnvarya.privacycontrol
++
++import android.content.Context
++
++/** Set of blocked domains. A domain also blocks all of its subdomains. */
++class Blocklist(private val domains: Set<String>) {
++
++    fun isBlocked(name: String): Boolean {
++        var d = name.lowercase().trimEnd('.')
++        while (true) {
++            if (d in domains) return true
++            val dot = d.indexOf('.')
++            if (dot < 0) return false
++            d = d.substring(dot + 1)
++        }
++    }
++
++    companion object {
++        fun fromAssets(ctx: Context, file: String = "blocklist.txt"): Blocklist {
++            val set = HashSet<String>()
++            ctx.assets.open(file).bufferedReader().useLines { lines ->
++                lines.map { it.trim() }
++                    .filter { it.isNotEmpty() && !it.startsWith("#") }
++                    .forEach { set.add(it.lowercase()) }
++            }
++            return Blocklist(set)
++        }
++    }
++}
+diff --git a/app/src/main/java/com/imnvarya/privacycontrol/Dns.kt b/app/src/main/java/com/imnvarya/privacycontrol/Dns.kt
+new file mode 100644
+index 0000000..e3b4274
+--- /dev/null
++++ b/app/src/main/java/com/imnvarya/privacycontrol/Dns.kt
+@@ -0,0 +1,106 @@
++package com.imnvarya.privacycontrol
++
++/** Minimal IPv4 + UDP + DNS packet helpers. */
++object Dns {
++
++    class UdpQuery(
++        val srcAddr: ByteArray,
++        val dstAddr: ByteArray,
++        val srcPort: Int,
++        val dstPort: Int,
++        val payload: ByteArray
++    )
++
++    /** Returns the DNS query inside an IPv4/UDP packet sent to port 53, or null. */
++    fun parseUdpDnsQuery(p: ByteArray): UdpQuery? {
++        if (p.size < 28) return null
++        if ((p[0].toInt() shr 4) != 4) return null
++        val ihl = (p[0].toInt() and 0x0F) * 4
++        if (ihl < 20 || p.size < ihl + 8) return null
++        if ((p[9].toInt() and 0xFF) != 17) return null
++        val srcPort = u16(p, ihl)
++        val dstPort = u16(p, ihl + 2)
++        val udpLen = u16(p, ihl + 4)
++        if (dstPort != 53) return null
++        val payloadLen = udpLen - 8
++        if (payloadLen < 12 || ihl + 8 + payloadLen > p.size) return null
++        return UdpQuery(
++            p.copyOfRange(12, 16),
++            p.copyOfRange(16, 20),
++            srcPort,
++            dstPort,
++            p.copyOfRange(ihl + 8, ihl + 8 + payloadLen)
++        )
++    }
++
++    /** Domain name from the first question of a DNS message. */
++    fun questionName(dns: ByteArray): String? = readName(dns)?.first
++
++    /** Builds an NXDOMAIN answer for the given query. */
++    fun nxdomain(query: ByteArray): ByteArray? {
++        val (_, nameEnd) = readName(query) ?: return null
++        val end = nameEnd + 4 // QTYPE + QCLASS
++        if (end > query.size) return null
++        val r = query.copyOfRange(0, end)
++        val rd = r[2].toInt() and 0x01
++        r[2] = (0x80 or rd).toByte()   // QR=1, keep RD
++        r[3] = 0x83.toByte()           // RA=1, RCODE=3 (NXDOMAIN)
++        for (i in 6..11) r[i] = 0      // no answer/authority/additional
++        return r
++    }
++
++    /** Wraps a UDP payload into an IPv4 packet. */
++    fun buildUdpPacket(
++        src: ByteArray, dst: ByteArray,
++        srcPort: Int, dstPort: Int, payload: ByteArray
++    ): ByteArray {
++        val total = 20 + 8 + payload.size
++        val b = ByteArray(total)
++        b[0] = 0x45
++        b[2] = (total shr 8).toByte(); b[3] = total.toByte()
++        b[6] = 0x40                    // Don't Fragment
++        b[8] = 64                      // TTL
++        b[9] = 17                      // UDP
++        System.arraycopy(src, 0, b, 12, 4)
++        System.arraycopy(dst, 0, b, 16, 4)
++        val ck = checksum(b, 0, 20)
++        b[10] = (ck shr 8).toByte(); b[11] = ck.toByte()
++        val udpLen = 8 + payload.size
++        b[20] = (srcPort shr 8).toByte(); b[21] = srcPort.toByte()
++        b[22] = (dstPort shr 8).toByte(); b[23] = dstPort.toByte()
++        b[24] = (udpLen shr 8).toByte();  b[25] = udpLen.toByte()
++        // UDP checksum 0 = not used (allowed over IPv4)
++        System.arraycopy(payload, 0, b, 28, payload.size)
++        return b
++    }
++
++    private fun readName(d: ByteArray): Pair<String, Int>? {
++        var i = 12
++        val sb = StringBuilder()
++        while (true) {
++            if (i >= d.size) return null
++            val len = d[i].toInt() and 0xFF
++            if (len == 0) { i++; break }
++            if ((len and 0xC0) != 0) return null   // no compression in questions
++            if (i + 1 + len > d.size) return null
++            if (sb.isNotEmpty()) sb.append('.')
++            sb.append(String(d, i + 1, len, Charsets.US_ASCII))
++            i += 1 + len
++        }
++        return sb.toString() to i
++    }
++
++    private fun u16(b: ByteArray, o: Int) =
++        ((b[o].toInt() and 0xFF) shl 8) or (b[o + 1].toInt() and 0xFF)
++
++    private fun checksum(b: ByteArray, off: Int, len: Int): Int {
++        var sum = 0L
++        var i = off
++        while (i < off + len) {
++            sum += ((b[i].toInt() and 0xFF) shl 8) or (b[i + 1].toInt() and 0xFF)
++            i += 2
++        }
++        while ((sum shr 16) != 0L) sum = (sum and 0xFFFF) + (sum shr 16)
++        return (sum.inv() and 0xFFFF).toInt()
++    }
++}
+diff --git a/app/src/main/java/com/imnvarya/privacycontrol/MainActivity.kt b/app/src/main/java/com/imnvarya/privacycontrol/MainActivity.kt
+new file mode 100644
+index 0000000..8d9d4d5
+--- /dev/null
++++ b/app/src/main/java/com/imnvarya/privacycontrol/MainActivity.kt
+@@ -0,0 +1,53 @@
++package com.imnvarya.privacycontrol
++
++import android.app.Activity
++import android.content.Intent
++import android.net.VpnService
++import android.os.Bundle
++import android.widget.Button
++import android.widget.LinearLayout
++
++class MainActivity : Activity() {
++
++    override fun onCreate(savedInstanceState: Bundle?) {
++        super.onCreate(savedInstanceState)
++        val start = Button(this).apply {
++            text = "Start tracker blocking"
++            setOnClickListener { requestVpn() }
++        }
++        val stop = Button(this).apply {
++            text = "Stop"
++            setOnClickListener {
++                startService(
++                    Intent(this@MainActivity, TrackerVpnService::class.java)
++                        .setAction(TrackerVpnService.ACTION_STOP)
++                )
++            }
++        }
++        setContentView(LinearLayout(this).apply {
++            orientation = LinearLayout.VERTICAL
++            setPadding(48, 96, 48, 48)
++            addView(start)
++            addView(stop)
++        })
++    }
++
++    private fun requestVpn() {
++        val consent = VpnService.prepare(this)
++        if (consent != null) startActivityForResult(consent, REQ_VPN) else startVpn()
++    }
++
++    @Deprecated("Fine for a starter; migrate to Activity Result API later")
++    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
++        super.onActivityResult(requestCode, resultCode, data)
++        if (requestCode == REQ_VPN && resultCode == RESULT_OK) startVpn()
++    }
++
++    private fun startVpn() {
++        startService(Intent(this, TrackerVpnService::class.java))
++    }
++
++    companion object {
++        private const val REQ_VPN = 1
++    }
++}
+diff --git a/app/src/main/java/com/imnvarya/privacycontrol/TrackerVpnService.kt b/app/src/main/java/com/imnvarya/privacycontrol/TrackerVpnService.kt
+new file mode 100644
+index 0000000..c664dc4
+--- /dev/null
++++ b/app/src/main/java/com/imnvarya/privacycontrol/TrackerVpnService.kt
+@@ -0,0 +1,116 @@
++package com.imnvarya.privacycontrol
++
++import android.content.Intent
++import android.net.VpnService
++import android.os.ParcelFileDescriptor
++import java.io.FileInputStream
++import java.io.FileOutputStream
++import java.io.IOException
++import java.net.DatagramPacket
++import java.net.DatagramSocket
++import java.net.InetAddress
++import java.util.concurrent.ExecutorService
++import java.util.concurrent.Executors
++
++/**
++ * Local DNS-sinkhole VPN. Only DNS traffic enters the tunnel: blocked
++ * domains get NXDOMAIN, everything else is forwarded to the upstream resolver.
++ */
++class TrackerVpnService : VpnService() {
++
++    private var tun: ParcelFileDescriptor? = null
++    private var worker: Thread? = null
++    private var pool: ExecutorService? = null
++    @Volatile private var running = false
++    private lateinit var blocklist: Blocklist
++
++    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
++        if (intent?.action == ACTION_STOP) {
++            stopVpn()
++            return START_NOT_STICKY
++        }
++        if (!running) startVpn()
++        return START_STICKY
++    }
++
++    private fun startVpn() {
++        blocklist = Blocklist.fromAssets(this)
++        tun = Builder()
++            .setSession("PrivacyControl")
++            .addAddress(TUN_ADDRESS, 32)
++            .addDnsServer(FAKE_DNS)
++            .addRoute(FAKE_DNS, 32)   // only DNS goes through the tunnel
++            .setBlocking(true)
++            .establish() ?: return
++        running = true
++        pool = Executors.newCachedThreadPool()
++        worker = Thread({ loop(tun!!) }, "pc-vpn").also { it.start() }
++    }
++
++    private fun loop(fd: ParcelFileDescriptor) {
++        val input = FileInputStream(fd.fileDescriptor)
++        val output = FileOutputStream(fd.fileDescriptor)
++        val buf = ByteArray(32767)
++        try {
++            while (running) {
++                val n = input.read(buf)
++                if (n < 0) break
++                if (n == 0) continue
++                val pkt = buf.copyOf(n)
++                pool?.execute { handle(pkt, output) }
++            }
++        } catch (_: IOException) {
++            // tunnel closed
++        }
++    }
++
++    private fun handle(pkt: ByteArray, output: FileOutputStream) {
++        val q = Dns.parseUdpDnsQuery(pkt) ?: return
++        val name = Dns.questionName(q.payload)
++        val reply = if (name != null && blocklist.isBlocked(name)) {
++            Dns.nxdomain(q.payload)
++        } else {
++            forward(q.payload)
++        } ?: return
++        val out = Dns.buildUdpPacket(q.dstAddr, q.srcAddr, q.dstPort, q.srcPort, reply)
++        try {
++            synchronized(output) { output.write(out) }
++        } catch (_: IOException) {
++        }
++    }
++
++    private fun forward(payload: ByteArray): ByteArray? = try {
++        DatagramSocket().use { s ->
++            protect(s)                       // keep this socket outside the VPN
++            s.soTimeout = 3000
++            s.connect(InetAddress.getByName(UPSTREAM_DNS), 53)
++            s.send(DatagramPacket(payload, payload.size))
++            val r = ByteArray(4096)
++            val p = DatagramPacket(r, r.size)
++            s.receive(p)
++            r.copyOf(p.length)
++        }
++    } catch (_: IOException) {
++        null
++    }
++
++    private fun stopVpn() {
++        running = false
++        pool?.shutdownNow()
++        try { tun?.close() } catch (_: IOException) {}
++        tun = null
++        stopSelf()
++    }
++
++    override fun onDestroy() {
++        stopVpn()
++        super.onDestroy()
++    }
++
++    companion object {
++        const val ACTION_STOP = "com.imnvarya.privacycontrol.STOP"
++        private const val TUN_ADDRESS = "10.111.222.1"
++        private const val FAKE_DNS = "10.111.222.2"
++        private const val UPSTREAM_DNS = "9.9.9.9"   // Quad9; make configurable later
++    }
++}

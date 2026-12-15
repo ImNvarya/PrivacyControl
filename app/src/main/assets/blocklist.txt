@@ -1,5 +1,5 @@
-# One domain per line. Subdomains are blocked too.
-# Starter list only; swap in a maintained list (Hagezi, StevenBlack) later.
+# Format: one domain per line. An entry matches the domain and all its subdomains.
+# Lines starting with '#' are ignored.
 doubleclick.net
 googlesyndication.com
 googleadservices.com
