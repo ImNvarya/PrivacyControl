@@ -1,0 +1,212 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 5afd0fb..72815e8 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -11,10 +11,22 @@ android {
+         applicationId = "com.nvarya.privacycontrol"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 1
++        // CI run number keeps versionCode monotonically increasing across builds.
++        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+         versionName = "0.1.0"
+     }
+ 
++    // Fixed debug key: CI would otherwise generate a new debug keystore per run,
++    // and Android rejects updates signed with a different key.
++    signingConfigs {
++        getByName("debug") {
++            storeFile = file("debug.keystore")
++            storePassword = "android"
++            keyAlias = "androiddebugkey"
++            keyPassword = "android"
++        }
++    }
++
+     buildTypes {
+         release {
+             isMinifyEnabled = false
+diff --git a/app/debug.keystore b/app/debug.keystore
+new file mode 100644
+index 0000000000000000000000000000000000000000..b1cb4fd80bdc4393e2f36a88ea4e386bc5bf9369
+GIT binary patch
+literal 2698
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index a10f1c5..a5039f4 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -8,6 +8,8 @@
+ 
+     <application
+         android:allowBackup="false"
++        android:icon="@mipmap/ic_launcher"
++        android:roundIcon="@mipmap/ic_launcher"
+         android:label="PrivacyControl"
+         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+ 
+diff --git a/app/src/main/res/drawable/ic_launcher_foreground.xml b/app/src/main/res/drawable/ic_launcher_foreground.xml
+new file mode 100644
+index 0000000..67181a9
+--- /dev/null
++++ b/app/src/main/res/drawable/ic_launcher_foreground.xml
+@@ -0,0 +1,51 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:aapt="http://schemas.android.com/aapt"
++    android:width="108dp"
++    android:height="108dp"
++    android:viewportWidth="108"
++    android:viewportHeight="108">
++    <group
++        android:scaleX="0.116"
++        android:scaleY="0.116"
++        android:translateX="7.6"
++        android:translateY="2.96">
++        <path
++            android:pathData="M300,250 C385,175 535,190 555,285 C575,380 455,395 350,425 C245,455 225,535 305,575"
++            android:strokeWidth="34"
++            android:strokeLineCap="round"
++            android:strokeLineJoin="round">
++            <aapt:attr name="android:strokeColor">
++                <gradient
++                    android:type="linear"
++                    android:startX="225"
++                    android:startY="190"
++                    android:endX="575"
++                    android:endY="690">
++                    <item android:offset="0" android:color="#6EA8FF" />
++                    <item android:offset="0.55" android:color="#A8B8FF" />
++                    <item android:offset="1" android:color="#F0B56A" />
++                </gradient>
++            </aapt:attr>
++        </path>
++        <path
++            android:pathData="M500,250 C415,325 265,305 245,400 C225,495 345,505 450,535 C555,565 575,645 495,690"
++            android:strokeWidth="18"
++            android:strokeAlpha="0.72"
++            android:strokeLineCap="round"
++            android:strokeLineJoin="round">
++            <aapt:attr name="android:strokeColor">
++                <gradient
++                    android:type="linear"
++                    android:startX="225"
++                    android:startY="190"
++                    android:endX="575"
++                    android:endY="690">
++                    <item android:offset="0" android:color="#6EA8FF" />
++                    <item android:offset="0.55" android:color="#A8B8FF" />
++                    <item android:offset="1" android:color="#F0B56A" />
++                </gradient>
++            </aapt:attr>
++        </path>
++    </group>
++</vector>
+diff --git a/app/src/main/res/drawable/ic_launcher_monochrome.xml b/app/src/main/res/drawable/ic_launcher_monochrome.xml
+new file mode 100644
+index 0000000..0de5abb
+--- /dev/null
++++ b/app/src/main/res/drawable/ic_launcher_monochrome.xml
+@@ -0,0 +1,26 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="108dp"
++    android:height="108dp"
++    android:viewportWidth="108"
++    android:viewportHeight="108">
++    <group
++        android:scaleX="0.116"
++        android:scaleY="0.116"
++        android:translateX="7.6"
++        android:translateY="2.96">
++        <path
++            android:pathData="M300,250 C385,175 535,190 555,285 C575,380 455,395 350,425 C245,455 225,535 305,575"
++            android:strokeColor="#000000"
++            android:strokeWidth="34"
++            android:strokeLineCap="round"
++            android:strokeLineJoin="round" />
++        <path
++            android:pathData="M500,250 C415,325 265,305 245,400 C225,495 345,505 450,535 C555,565 575,645 495,690"
++            android:strokeColor="#000000"
++            android:strokeWidth="18"
++            android:strokeAlpha="0.72"
++            android:strokeLineCap="round"
++            android:strokeLineJoin="round" />
++    </group>
++</vector>
+diff --git a/app/src/main/res/mipmap-anydpi/ic_launcher.xml b/app/src/main/res/mipmap-anydpi/ic_launcher.xml
+new file mode 100644
+index 0000000..c78bee3
+--- /dev/null
++++ b/app/src/main/res/mipmap-anydpi/ic_launcher.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
++    <background android:drawable="@color/ic_launcher_background" />
++    <foreground android:drawable="@drawable/ic_launcher_foreground" />
++    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
++</adaptive-icon>
+diff --git a/app/src/main/res/values/ic_launcher_background.xml b/app/src/main/res/values/ic_launcher_background.xml
+new file mode 100644
+index 0000000..adc9f32
+--- /dev/null
++++ b/app/src/main/res/values/ic_launcher_background.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <color name="ic_launcher_background">#0E1320</color>
++</resources>

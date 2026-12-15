@@ -11,8 +11,20 @@ android {
         applicationId = "com.nvarya.privacycontrol"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        // CI run number keeps versionCode monotonically increasing across builds.
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "0.1.0"
+    }
+
+    // Fixed debug key: CI would otherwise generate a new debug keystore per run,
+    // and Android rejects updates signed with a different key.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
