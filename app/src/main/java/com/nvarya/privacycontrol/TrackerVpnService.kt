@@ -1,4 +1,4 @@
-package com.imnvarya.privacycontrol
+package com.nvarya.privacycontrol
 
 import android.content.Intent
 import android.net.VpnService
@@ -108,7 +108,7 @@ class TrackerVpnService : VpnService() {
     }
 
     companion object {
-        const val ACTION_STOP = "com.imnvarya.privacycontrol.STOP"
+        const val ACTION_STOP = "com.nvarya.privacycontrol.STOP"
         private const val TUN_ADDRESS = "10.111.222.1"
         private const val FAKE_DNS = "10.111.222.2"
         private const val UPSTREAM_DNS = "9.9.9.9"   // Quad9, plain DNS over UDP/53

@@ -1,4 +1,4 @@
-package com.imnvarya.privacycontrol
+package com.nvarya.privacycontrol
 
 /** Minimal IPv4 + UDP + DNS packet helpers. */
 object Dns {

@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.imnvarya.privacycontrol"
+    namespace = "com.nvarya.privacycontrol"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.imnvarya.privacycontrol"
+        applicationId = "com.nvarya.privacycontrol"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

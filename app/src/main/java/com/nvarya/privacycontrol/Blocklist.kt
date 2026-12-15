@@ -1,4 +1,4 @@
-package com.imnvarya.privacycontrol
+package com.nvarya.privacycontrol
 
 import android.content.Context
 
