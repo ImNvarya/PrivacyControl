@@ -34,9 +34,6 @@ class MainActivity : Activity() {
         }
     }
 
-    // systemWindowInsets* is deprecated since API 30; the replacement
-    // (WindowInsets.getInsets) needs API 30+ and minSdk is 26.
-    @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -66,6 +63,12 @@ class MainActivity : Activity() {
                 render()
             }
         }
+        val location = Button(this).apply {
+            text = "Fake location..."
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, LocationActivity::class.java))
+            }
+        }
         logView = TextView(this).apply {
             typeface = Typeface.MONOSPACE
             textSize = 12f
@@ -80,6 +83,7 @@ class MainActivity : Activity() {
             addView(status)
             addView(start)
             addView(stop)
+            addView(location)
             addView(stats)
             addView(clear)
             addView(
@@ -88,17 +92,7 @@ class MainActivity : Activity() {
                     LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
                 )
             )
-            // targetSdk 35 enforces edge-to-edge: content is laid out behind
-            // the status and navigation bars, so pad by the system bar insets.
-            setOnApplyWindowInsetsListener { v, insets ->
-                v.setPadding(
-                    pad,
-                    pad + insets.systemWindowInsetTop,
-                    pad,
-                    pad + insets.systemWindowInsetBottom
-                )
-                insets
-            }
+            padForSystemBars(pad)
         }
         setContentView(root)
 
