@@ -16,6 +16,7 @@ amplitude.com
 segment.io
 flurry.com
 appsflyer.com
+appsflyersdk.com
 applovin.com
 inmobi.com
 ads.mopub.com

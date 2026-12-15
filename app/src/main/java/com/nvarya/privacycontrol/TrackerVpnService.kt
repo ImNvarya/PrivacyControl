@@ -8,6 +8,7 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
@@ -73,7 +74,6 @@ class TrackerVpnService : VpnService() {
     }
 
     private fun startVpn() {
-        blocklist = Blocklist.fromAssets(this)
         val fd = Builder()
             .setSession("PrivacyControl")
             .addAddress(TUN_ADDRESS, 32)
@@ -90,7 +90,19 @@ class TrackerVpnService : VpnService() {
         running = true
         isRunning = true
         pool = Executors.newCachedThreadPool()
-        Thread({ loop(fd) }, "pc-vpn").start()
+        Thread({
+            // Parsing a large list takes a few hundred ms; queries issued meanwhile
+            // wait in the tunnel buffer until loop() starts reading.
+            blocklist = try {
+                Blocklist.fromAssets(this@TrackerVpnService)
+            } catch (e: Exception) {
+                // Keep DNS working (no filtering) rather than stalling every lookup.
+                Log.e(TAG, "blocklist load failed", e)
+                Blocklist(emptySet())
+            }
+            ruleCount = blocklist.size
+            loop(fd)
+        }, "pc-vpn").start()
     }
 
     private fun loop(fd: ParcelFileDescriptor) {
@@ -141,6 +153,7 @@ class TrackerVpnService : VpnService() {
     private fun releaseTunnel() {
         running = false
         isRunning = false
+        ruleCount = 0
         pool?.shutdownNow()
         try { tun?.close() } catch (_: IOException) {}
         tun = null
@@ -165,6 +178,7 @@ class TrackerVpnService : VpnService() {
 
     companion object {
         const val ACTION_STOP = "com.nvarya.privacycontrol.STOP"
+        private const val TAG = "TrackerVpnService"
         private const val CHANNEL_ID = "vpn_status"
         private const val NOTIF_ID = 1
         private const val TUN_ADDRESS = "10.111.222.1"
@@ -173,6 +187,11 @@ class TrackerVpnService : VpnService() {
 
         @Volatile
         var isRunning = false
+            private set
+
+        /** Number of block rules currently loaded. */
+        @Volatile
+        var ruleCount = 0
             private set
     }
 }

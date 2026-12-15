@@ -122,7 +122,8 @@ class MainActivity : Activity() {
 
     private fun render() {
         status.text = if (TrackerVpnService.isRunning) "Status: active" else "Status: stopped"
-        stats.text = "Blocked: ${QueryLog.blockedCount}    Passed: ${QueryLog.allowedCount}"
+        stats.text = "Blocked: ${QueryLog.blockedCount}    Passed: ${QueryLog.allowedCount}" +
+            "    Rules: ${TrackerVpnService.ruleCount}"
         logView.text = QueryLog.snapshot(LOG_LINES).joinToString("\n") {
             val tag = if (it.blocked) "BLOCK" else "pass "
             "${timeFormat.format(Date(it.timeMs))}  $tag  ${it.domain}"

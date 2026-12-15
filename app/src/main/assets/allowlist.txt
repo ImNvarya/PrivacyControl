@@ -1,0 +1,20 @@
+# Domains that are never blocked. An entry also covers its subdomains and
+# overrides a blocklist match on the entry itself or on any parent domain.
+# Format: one domain per line; '#' starts a comment.
+
+# Android connectivity checks (blocking them makes the system report "no internet")
+connectivitycheck.gstatic.com
+connectivitycheck.android.com
+clients3.google.com
+
+# Firebase Cloud Messaging (push notifications)
+mtalk.google.com
+fcm.googleapis.com
+fcmregistrations.googleapis.com
+
+# Facebook / Instagram app backends
+z-m-gateway.facebook.com
+graph.facebook.com
+graph.instagram.com
+i.instagram.com
+i-fallback.instagram.com

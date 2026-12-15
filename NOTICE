@@ -1,0 +1,7 @@
+Third-party data
+
+app/src/main/assets/blocklist.txt
+  Replaced by scripts/update-blocklist.sh with a list from
+  HaGeZi DNS Blocklists, https://github.com/hagezi/dns-blocklists
+  License: GPL-3.0 (see the upstream LICENSE file).
+  The source URL and fetch time are written in the file header.
