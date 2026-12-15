@@ -1,0 +1,22 @@
+# One domain per line. Subdomains are blocked too.
+# Starter list only; swap in a maintained list (Hagezi, StevenBlack) later.
+doubleclick.net
+googlesyndication.com
+googleadservices.com
+google-analytics.com
+adservice.google.com
+app-measurement.com
+scorecardresearch.com
+adnxs.com
+taboola.com
+outbrain.com
+hotjar.com
+mixpanel.com
+amplitude.com
+segment.io
+flurry.com
+appsflyer.com
+applovin.com
+inmobi.com
+ads.mopub.com
+unityads.unity3d.com
