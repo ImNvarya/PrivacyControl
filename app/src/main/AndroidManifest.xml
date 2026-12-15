@@ -5,7 +5,8 @@
 
     <application
         android:allowBackup="false"
-        android:label="PrivacyControl">
+        android:label="PrivacyControl"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <activity
             android:name=".MainActivity"

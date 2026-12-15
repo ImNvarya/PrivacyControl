@@ -1,0 +1,74 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 88b2371..a347ea4 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -5,7 +5,8 @@
+ 
+     <application
+         android:allowBackup="false"
+-        android:label="PrivacyControl">
++        android:label="PrivacyControl"
++        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+ 
+         <activity
+             android:name=".MainActivity"
+diff --git a/app/src/main/java/com/nvarya/privacycontrol/MainActivity.kt b/app/src/main/java/com/nvarya/privacycontrol/MainActivity.kt
+index 58dafaa..10e3033 100644
+--- a/app/src/main/java/com/nvarya/privacycontrol/MainActivity.kt
++++ b/app/src/main/java/com/nvarya/privacycontrol/MainActivity.kt
+@@ -6,11 +6,20 @@ import android.net.VpnService
+ import android.os.Bundle
+ import android.widget.Button
+ import android.widget.LinearLayout
++import android.widget.TextView
+ 
+ class MainActivity : Activity() {
+ 
++    // systemWindowInsets* is deprecated since API 30; the replacement
++    // (WindowInsets.getInsets) needs API 30+ and minSdk is 26.
++    @Suppress("DEPRECATION")
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
++
++        val title = TextView(this).apply {
++            text = "PrivacyControl"
++            textSize = 24f
++        }
+         val start = Button(this).apply {
+             text = "Start tracker blocking"
+             setOnClickListener { requestVpn() }
+@@ -24,14 +33,31 @@ class MainActivity : Activity() {
+                 )
+             }
+         }
+-        setContentView(LinearLayout(this).apply {
++
++        val pad = dp(16)
++        val root = LinearLayout(this).apply {
+             orientation = LinearLayout.VERTICAL
+-            setPadding(48, 96, 48, 48)
++            setPadding(pad, pad, pad, pad)
++            addView(title)
+             addView(start)
+             addView(stop)
+-        })
++            // targetSdk 35 enforces edge-to-edge: content is laid out behind
++            // the status and navigation bars, so pad by the system bar insets.
++            setOnApplyWindowInsetsListener { v, insets ->
++                v.setPadding(
++                    pad,
++                    pad + insets.systemWindowInsetTop,
++                    pad,
++                    pad + insets.systemWindowInsetBottom
++                )
++                insets
++            }
++        }
++        setContentView(root)
+     }
+ 
++    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
++
+     private fun requestVpn() {
+         val consent = VpnService.prepare(this)
+         if (consent != null) startActivityForResult(consent, REQ_VPN) else startVpn()
